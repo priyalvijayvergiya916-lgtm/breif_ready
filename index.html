@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — AI Connect &amp; Guided Client Brief Builder</title>
+  <meta name="description" content="Turn vague client messages into evidence-linked project briefs with a Domino's Help-Desk style AI guided Q&A wizard that connects teams and clients with fewer misunderstandings." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='2' y='2' width='24' height='24' rx='6' fill='%233D1C0E'/%3E%3Cpath d='M8 9.5H17.5M8 14H20M8 18.5H13.5' stroke='%23FAF8F1' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='19' cy='18.5' r='2.2' fill='%23E06B22'/%3E%3C/svg%3E" />
+  <!-- Order matters: tailwind.css must come after app.css, as the old runtime script injected it last. -->
+  <link rel="stylesheet" href="./app.css" />
+  <link rel="stylesheet" href="./tailwind.css" />
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <!-- Header -->
+  <header class="no-print sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--background)]/95 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <button id="brand-home" type="button" class="flex items-center gap-2.5 text-left cursor-pointer shrink-0">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" class="shrink-0">
+          <rect x="2" y="2" width="24" height="24" rx="6" fill="#3D1C0E" />
+          <path d="M8 9.5H17.5M8 14H20M8 18.5H13.5" stroke="#FAF8F1" stroke-width="2" stroke-linecap="round" />
+          <circle cx="19" cy="18.5" r="2.2" fill="#E06B22" />
+        </svg>
+        <div class="leading-tight">
+          <div class="serif-display text-lg font-semibold tracking-tight text-[var(--foreground)]">BriefReady</div>
+          <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">AI Connect · Brief Builder</div>
+        </div>
+      </button>
+
+      <!-- Role Switcher (visible when brief is loaded) -->
+      <div id="role-switcher" class="hidden inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 gap-0.5">
+        <button id="role-team" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition bg-[var(--foreground)] text-[var(--background)]">
+          Team View
+        </button>
+        <button id="role-client" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition text-[var(--muted-foreground)] hover:text-[var(--foreground)] inline-flex items-center gap-1.5">
+          <span>Client Guide</span>
+          <span id="role-client-badge" class="hidden font-mono text-xs px-1.5 py-0 rounded-full bg-[#c95414] text-white leading-5">0</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <span id="engine-tag" class="hidden lg:inline text-xs text-[var(--muted-foreground)] pr-1">Local Smart AI Guide</span>
+        <div class="relative">
+          <button id="btn-tour-menu" type="button" aria-haspopup="true" aria-expanded="false" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[#c95414] cursor-pointer transition inline-flex items-center gap-1">
+            <span class="w-4 h-4 rounded-full bg-[#c95414]/15 text-[#c95414] font-mono text-xs font-bold inline-flex items-center justify-center leading-none">?</span>
+            <span class="hidden sm:inline">Guide</span>
+          </button>
+          <div id="tour-menu-dropdown" class="hidden absolute right-0 mt-2 w-56 rounded-xl bg-[var(--card)] border border-[var(--border)] shadow-lg p-1.5 z-50 animate-in">
+            <div class="px-2.5 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">App Walkthrough</div>
+            <button type="button" id="btn-start-tour-auto" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--background)] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+              Start tour for this page
+            </button>
+            <button type="button" id="btn-start-tour-team" class="hidden w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--background)] text-xs text-[var(--foreground)] cursor-pointer transition">
+              Tour Team Workspace
+            </button>
+            <button type="button" id="btn-start-tour-client" class="hidden w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--background)] text-xs text-[var(--foreground)] cursor-pointer transition">
+              Tour Client Guide
+            </button>
+            <div class="my-1 border-t border-[var(--border)]"></div>
+            <button type="button" id="btn-open-chat-from-menu" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[var(--background)] text-xs font-semibold text-[#c95414] cursor-pointer transition">
+              Open Help &amp; Team Chat
+            </button>
+          </div>
+        </div>
+        <button id="btn-reset-top" type="button" class="hidden px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] border border-transparent hover:border-[var(--border)] cursor-pointer transition">
+          New
+        </button>
+        <button id="btn-export-top" type="button" class="hidden px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:border-[#c95414] cursor-pointer transition">
+          Export
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-24">
+    <!-- Incoming Reply Banner (when opened with #client-a=...) -->
+    <div id="incoming-reply-banner" class="hidden no-print mb-6 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 animate-in">
+      <div class="space-y-1">
+        <div class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Client Reply Received</div>
+        <p id="incoming-reply-text" class="text-sm text-[var(--foreground)]"></p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-dismiss-incoming" type="button" class="px-3 py-1.5 rounded-md text-xs font-semibold text-[var(--muted-foreground)] cursor-pointer">Dismiss</button>
+        <button id="btn-apply-incoming" type="button" class="px-4 py-1.5 rounded-md bg-[#1b6041] hover:bg-[#144a32] text-white text-xs font-semibold cursor-pointer">Apply Answers</button>
+      </div>
+    </div>
+
+    <!-- STAGE 1: INPUT -->
+    <section id="input-stage" class="max-w-3xl mx-auto space-y-8">
+      <div class="space-y-3">
+        <h1 class="serif-display text-4xl sm:text-5xl font-medium tracking-tight leading-[1.08] text-[var(--foreground)]">
+          A request is not yet a brief.
+        </h1>
+        <p class="text-base sm:text-lg text-[var(--muted-foreground)] leading-relaxed max-w-2xl">
+          Paste one client message, email, or chat note. BriefReady flags what is
+          <strong class="text-[var(--foreground)] font-semibold">confirmed</strong>,
+          <strong class="text-[var(--foreground)] font-semibold">unclear</strong>, or
+          <strong class="text-[var(--foreground)] font-semibold">missing</strong> — then turns open gaps into a
+          <strong class="text-[var(--foreground)] font-semibold">guided, tap-to-answer help desk</strong> for your client.
+        </p>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+          <label for="request-input">Client Request</label>
+          <span id="char-counter" class="font-mono font-normal">0 / 15,000</span>
+        </div>
+        <textarea
+          id="request-input"
+          rows="5"
+          maxlength="15000"
+          placeholder="Paste a client message here — for example: “Build a modern website quickly.”"
+          class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm sm:text-base text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[#c95414]/40 focus:border-[#c95414] resize-y"
+        ></textarea>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[var(--muted-foreground)]">Try a sample:</span>
+          <div id="sample-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-[var(--border)]">
+          <span class="text-xs text-[var(--muted-foreground)]">Press <kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] font-mono text-xs">Ctrl</kbd>+<kbd class="px-1.5 py-0.5 rounded border border-[var(--border)] font-mono text-xs">Enter</kbd> to analyze · 100% offline smart guide engine</span>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-open-import-home" type="button" class="px-3.5 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[#c95414] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+              Open Client Code / Link
+            </button>
+            <button id="btn-analyze" type="button" class="px-5 py-2.5 rounded-lg bg-[#c95414] hover:bg-[#a8420c] text-white text-sm font-semibold cursor-pointer transition inline-flex items-center justify-center gap-2">
+              Analyze &amp; Build Guide <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+        <p id="input-error" class="hidden text-xs px-3 py-2 rounded-md border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300" role="alert"></p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-6 border-t border-[var(--border)]">
+        <div class="flex gap-3">
+          <span class="font-mono text-xs font-semibold text-[#c95414] pt-0.5">01</span>
+          <div>
+            <div class="text-sm font-semibold text-[var(--foreground)]">Spot unclear gaps</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">Every confirmed or vague requirement links straight to the client’s own phrase.</p>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <span class="font-mono text-xs font-semibold text-[#c95414] pt-0.5">02</span>
+          <div>
+            <div class="text-sm font-semibold text-[var(--foreground)]">Guided option Q&amp;A</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">Clients tap smart recommended choices (help-desk style) with instant AI follow-ups.</p>
+          </div>
+        </div>
+        <div class="flex gap-3">
+          <span class="font-mono text-xs font-semibold text-[#c95414] pt-0.5">03</span>
+          <div>
+            <div class="text-sm font-semibold text-[var(--foreground)]">Two-way sync &amp; export</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-1 leading-relaxed">Share a link or code, catch scope conflicts early, and auto-update your brief.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: TEAM WORKSPACE -->
+    <section id="workspace-stage" class="hidden space-y-6">
+      <!-- Top Bar -->
+      <div class="no-print flex flex-col md:flex-row md:items-end md:justify-between gap-4 pb-5 border-b border-[var(--border)]">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#c95414]">Evidence-Linked Draft</span>
+            <span id="readiness-tag" class="text-xs font-semibold px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)]">Needs Discovery</span>
+            <span id="risk-badge-top" class="hidden text-xs font-semibold px-2.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 cursor-pointer"></span>
+          </div>
+          <h2 id="workspace-title" class="serif-display text-2xl sm:text-3xl font-medium tracking-tight text-[var(--foreground)] truncate">Project Brief</h2>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 shrink-0">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 sm:px-3 py-2 text-center">
+            <div id="count-confirmed" class="font-mono text-lg font-semibold text-emerald-700 dark:text-emerald-400">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Confirmed</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 sm:px-3 py-2 text-center">
+            <div id="count-unclear" class="font-mono text-lg font-semibold text-amber-700 dark:text-amber-400">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Unclear</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 sm:px-3 py-2 text-center">
+            <div id="count-missing" class="font-mono text-lg font-semibold text-rose-700 dark:text-rose-400">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Missing</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 sm:px-3 py-2 text-center">
+            <div id="count-excluded" class="font-mono text-lg font-semibold text-[var(--muted-foreground)]">0</div>
+            <div class="text-xs text-[var(--muted-foreground)]">Excluded</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Split Workspace Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- LEFT RAIL -->
+        <aside class="no-print lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="serif-display text-lg font-medium text-[var(--foreground)]">Original Request</h3>
+                <p class="text-xs text-[var(--muted-foreground)]">Click a highlight to jump to its item.</p>
+              </div>
+              <button id="btn-edit-original" type="button" class="text-xs font-semibold px-2.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--background)] cursor-pointer">Edit</button>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Highlight visibility">
+              <button type="button" data-layer="confirmed" class="legend-toggle inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+                <span class="w-2 h-2 rounded-sm bg-[#1b6041]"></span>Confirmed
+              </button>
+              <button type="button" data-layer="unclear" class="legend-toggle inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+                <span class="w-2 h-2 rounded-sm bg-[#a6530a]"></span>Unclear
+              </button>
+              <button type="button" data-layer="out_of_scope" class="legend-toggle inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+                <span class="w-2 h-2 rounded-sm bg-slate-500"></span>Excluded
+              </button>
+            </div>
+
+            <div id="annotated-source" class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3.5 text-sm leading-7 whitespace-pre-wrap break-words min-w-0 max-h-64 overflow-y-auto overflow-x-hidden"></div>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 class="serif-display text-lg font-medium text-[var(--foreground)]">Brief Clarity</h3>
+                <p id="clarity-note" class="text-xs text-[var(--muted-foreground)] mt-0.5 leading-relaxed"></p>
+              </div>
+              <div class="shrink-0 text-right">
+                <div>
+                  <span id="clarity-score" class="serif-display text-3xl font-semibold text-[var(--foreground)]">0</span>
+                  <span class="font-mono text-xs text-[var(--muted-foreground)]">/100</span>
+                </div>
+                <div id="clarity-delta" class="hidden font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400"></div>
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+              <div id="score-fill" class="h-full rounded-full transition-all duration-300" style="width:0%"></div>
+            </div>
+            <details class="pt-2 border-t border-[var(--border)] text-xs">
+              <summary class="font-semibold text-[var(--muted-foreground)] cursor-pointer select-none">How this score is calculated</summary>
+              <ul id="breakdown-list" class="mt-2.5 space-y-1.5"></ul>
+              <p id="penalty-note" class="hidden mt-2 text-amber-700 dark:text-amber-400"></p>
+            </details>
+          </div>
+
+          <!-- Compact AI Connect Callout in Sidebar -->
+          <div id="sidebar-connect-card" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#c95414]">AI Client Bridge</span>
+              <span id="sidebar-open-pill" class="font-mono text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300">0 open</span>
+            </div>
+            <p id="sidebar-connect-text" class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Send these unclear &amp; missing items as a friendly, tap-to-answer help desk.
+            </p>
+            <div class="flex gap-2">
+              <button id="btn-sidebar-launch-client" type="button" class="flex-1 px-3 py-2 rounded-lg bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer transition">
+                Launch Client Guide →
+              </button>
+              <button id="btn-sidebar-open-connect" type="button" class="px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[#c95414] text-xs font-semibold cursor-pointer transition">
+                Share
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- RIGHT CANVAS -->
+        <div class="lg:col-span-8 min-w-0 space-y-4">
+          <div class="no-print flex gap-0.5 sm:gap-1 border-b border-[var(--border)] overflow-x-auto no-scrollbar whitespace-nowrap" role="tablist">
+            <button type="button" role="tab" data-tab="connect" class="tab-btn px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-[#c95414] text-[var(--foreground)] cursor-pointer inline-flex items-center gap-1 shrink-0">
+              <span>AI Connect</span>
+              <span id="tab-count-connect" class="font-mono text-xs px-1.5 py-0 rounded-full bg-[#c95414]/15 text-[#c95414]">0</span>
+            </button>
+            <button type="button" role="tab" data-tab="questions" class="tab-btn px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">
+              Questions <span id="tab-count-q" class="ml-0.5 font-mono text-xs px-1.5 py-0 rounded-full bg-[var(--card)] border border-[var(--border)]">0</span>
+            </button>
+            <button type="button" role="tab" data-tab="requirements" class="tab-btn px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">
+              Requirements <span id="tab-count-req" class="ml-0.5 font-mono text-xs px-1.5 py-0 rounded-full bg-[var(--card)] border border-[var(--border)]">0</span>
+            </button>
+            <button type="button" role="tab" data-tab="deliverables" class="tab-btn px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">
+              Deliverables <span id="tab-count-del" class="ml-0.5 font-mono text-xs px-1.5 py-0 rounded-full bg-[var(--card)] border border-[var(--border)]">0</span>
+            </button>
+            <button type="button" role="tab" data-tab="brief" class="tab-btn px-2.5 sm:px-3 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0">
+              Brief Draft
+            </button>
+          </div>
+
+          <!-- AI CONNECT TAB (NEW HUB) -->
+          <div id="panel-connect" class="tab-panel space-y-4">
+            <!-- Hero Bridge Card -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[#c95414]/15 text-[#c95414]">SMART HELP DESK</span>
+                    <span id="connect-eta" class="text-xs text-[var(--muted-foreground)]">~2 min for client</span>
+                  </div>
+                  <h3 class="serif-display text-xl font-medium text-[var(--foreground)]">Connect Team &amp; Client Without Misunderstandings</h3>
+                  <p class="text-xs text-[var(--muted-foreground)] leading-relaxed max-w-xl">
+                    Instead of long back-and-forth emails, send your client a guided option picker (just like a modern help desk). Each tap recommends the smartest fit, catches risky mismatches, and syncs directly back into this brief.
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button id="btn-launch-client-main" type="button" class="px-4 py-2.5 rounded-lg bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer transition text-center">
+                  Preview Client Guide →
+                </button>
+                <button id="btn-generate-share-link" type="button" class="px-4 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[#c95414] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition text-center">
+                  Copy Shareable Link / Code
+                </button>
+                <button id="btn-open-import-modal" type="button" class="px-4 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[#1b6041] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition text-center">
+                  Import Client Reply Code
+                </button>
+              </div>
+
+              <!-- Optional Greeting Note for Client -->
+              <div class="pt-3 border-t border-[var(--border)] space-y-1.5">
+                <label for="client-greeting-input" class="text-xs font-semibold text-[var(--foreground)]">Personal welcome note shown to your client</label>
+                <textarea id="client-greeting-input" rows="2" placeholder="e.g., Hi! Quick 2-minute check so we give you an accurate quote with zero surprises." class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs leading-relaxed text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[#c95414]/30 focus:border-[#c95414] resize-y"></textarea>
+              </div>
+
+              <!-- Generated Share Box -->
+              <div id="share-box" class="hidden rounded-lg border border-[var(--border)] bg-[var(--background)] p-4 space-y-3 animate-in">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-bold text-[var(--foreground)]">Ready to send to your client</div>
+                    <div class="text-xs text-[var(--muted-foreground)]">Send the WhatsApp/Email invite OR the compact share code below.</div>
+                  </div>
+                  <div class="inline-flex rounded-md border border-[var(--border)] overflow-hidden">
+                    <button type="button" data-share-ch="whatsapp" class="share-ch-btn px-2.5 py-1 text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] cursor-pointer">WhatsApp</button>
+                    <button type="button" data-share-ch="email" class="share-ch-btn px-2.5 py-1 text-xs font-semibold bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">Email</button>
+                    <button type="button" data-share-ch="code" class="share-ch-btn px-2.5 py-1 text-xs font-semibold bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">Code Only</button>
+                  </div>
+                </div>
+                <textarea id="share-output" rows="5" readonly class="w-full rounded-md border border-[var(--border)] bg-[var(--card)] p-3 text-xs font-mono leading-relaxed text-[var(--foreground)]"></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span id="share-meta" class="text-xs text-[var(--muted-foreground)]"></span>
+                  <div class="flex gap-2">
+                    <button id="btn-close-share" type="button" class="px-3 py-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer">Close</button>
+                    <button id="btn-copy-share" type="button" class="px-3.5 py-1.5 rounded-md bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer">Copy to Clipboard</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- AI Misunderstanding Risk Radar -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="serif-display text-base font-medium text-[var(--foreground)]">Misunderstanding Risk Radar</h4>
+                  <p class="text-xs text-[var(--muted-foreground)]">Live checks for scope, budget, timeline &amp; “decide later” gaps.</p>
+                </div>
+                <span id="alignment-pct-pill" class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">0% aligned</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+                <div id="alignment-bar" class="h-full rounded-full bg-[#1b6041] transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div id="risk-alerts-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Direct Client Chat Inbox (Escalations from Client Guide) -->
+            <div id="connect-chat-inbox" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div class="space-y-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="serif-display text-base font-medium text-[var(--foreground)]">Direct Client Chatbox</h4>
+                  <span id="connect-chat-status-pill" class="font-mono text-xs px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]">No messages yet</span>
+                </div>
+                <p id="connect-chat-preview" class="text-xs text-[var(--muted-foreground)] leading-relaxed truncate">
+                  When a client isn’t clear about an AI suggestion, they connect with you directly here.
+                </p>
+              </div>
+              <button id="btn-connect-open-direct-chat" type="button" class="shrink-0 px-3.5 py-2 rounded-lg bg-[#3D1C0E] hover:bg-[#2A130A] text-[#FAF8F1] text-xs font-semibold cursor-pointer transition whitespace-nowrap">
+                Open Chatbox →
+              </button>
+            </div>
+
+            <!-- Customize Guided Flow / Pick Questions to Send -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="serif-display text-base font-medium text-[var(--foreground)]">Guided Question Flow</h4>
+                  <p class="text-xs text-[var(--muted-foreground)]">Toggle which questions go to the client, inspect AI Pick tags, or add custom options.</p>
+                </div>
+                <span id="included-q-count" class="font-mono text-xs text-[var(--muted-foreground)]">0 included</span>
+              </div>
+              <div id="connect-flow-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Two-Way Alignment Log -->
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+              <h4 class="serif-display text-base font-medium text-[var(--foreground)]">Team ↔ Client Activity Trail</h4>
+              <ol id="activity-timeline" class="space-y-2.5 text-xs"></ol>
+            </div>
+          </div>
+
+          <!-- Requirements Tab -->
+          <div id="panel-requirements" class="tab-panel hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-filter="all" class="filter-pill px-3 py-1 rounded-full text-xs font-medium border border-[var(--foreground)] bg-[var(--foreground)] text-[var(--background)] cursor-pointer">All</button>
+                <button type="button" data-filter="confirmed" class="filter-pill px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">Confirmed</button>
+                <button type="button" data-filter="unclear" class="filter-pill px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">Unclear</button>
+                <button type="button" data-filter="missing" class="filter-pill px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">Missing</button>
+                <button type="button" data-filter="out_of_scope" class="filter-pill px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">Excluded</button>
+              </div>
+              <button id="btn-toggle-add-req" type="button" class="px-3 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:border-[#c95414] cursor-pointer">+ Add Requirement</button>
+            </div>
+
+            <form id="add-req-form" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                <input id="new-req-title" type="text" required placeholder="Requirement title" class="sm:col-span-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+                <input id="new-req-category" type="text" value="Features" placeholder="Category" class="rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+                <select id="new-req-status" class="rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)]">
+                  <option value="confirmed">Confirmed</option>
+                  <option value="unclear">Unclear</option>
+                  <option value="missing">Missing</option>
+                  <option value="out_of_scope">Excluded</option>
+                </select>
+              </div>
+              <input id="new-req-detail" type="text" placeholder="Details or assumption check" class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+              <div class="flex justify-end gap-2">
+                <button id="btn-cancel-add-req" type="button" class="px-3 py-1 text-xs text-[var(--muted-foreground)] cursor-pointer">Cancel</button>
+                <button type="submit" class="px-3 py-1 rounded-md bg-[#c95414] text-white text-xs font-semibold cursor-pointer">Add to Brief</button>
+              </div>
+            </form>
+
+            <div id="requirements-list" class="space-y-2.5"></div>
+          </div>
+
+          <!-- Deliverables Tab -->
+          <div id="panel-deliverables" class="tab-panel hidden space-y-3">
+            <div id="deliverables-notice" class="rounded-lg border px-4 py-3 text-xs leading-relaxed"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="deliverables-progress" class="text-xs font-semibold text-[var(--muted-foreground)]">0 of 0 checked</span>
+              <button id="btn-copy-checklist" type="button" class="px-3 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:border-[#c95414] cursor-pointer">Copy Checklist</button>
+            </div>
+            <ul id="deliverables-list" class="space-y-2"></ul>
+          </div>
+
+          <!-- Questions Tab (Upgraded with quick option chips!) -->
+          <div id="panel-questions" class="tab-panel hidden space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="questions-progress" class="text-xs font-semibold text-[var(--muted-foreground)]">0 open</span>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-toggle-add-q" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:border-[#c95414] text-xs font-semibold cursor-pointer">+ Add Smart Question</button>
+                <button id="btn-copy-message-open" type="button" class="px-3 py-1.5 rounded-md bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer">Preview Message</button>
+              </div>
+            </div>
+
+            <form id="add-q-form" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 animate-in">
+              <div class="text-xs font-semibold text-[var(--foreground)]">Add a custom option-based question</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input id="new-q-text" type="text" required placeholder="Question for client..." class="sm:col-span-2 rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+                <select id="new-q-priority" class="rounded-md border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)]">
+                  <option value="high">High priority</option>
+                  <option value="medium" selected>Medium priority</option>
+                  <option value="low">Low priority</option>
+                </select>
+              </div>
+              <input id="new-q-options" type="text" placeholder="Tap options separated by commas (e.g. Yes in v1, Phase 2 later, Not needed)" class="w-full rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input id="new-q-category" type="text" value="Scope & Features" placeholder="Category" class="rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+                <input id="new-q-why" type="text" placeholder="Why asking? (shown to client)" class="rounded-md border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-xs text-[var(--foreground)]" />
+              </div>
+              <div class="flex justify-end gap-2">
+                <button id="btn-cancel-add-q" type="button" class="px-3 py-1 text-xs text-[var(--muted-foreground)] cursor-pointer">Cancel</button>
+                <button type="submit" class="px-3 py-1.5 rounded-md bg-[#c95414] text-white text-xs font-semibold cursor-pointer">Add Question</button>
+              </div>
+            </form>
+
+            <div id="message-preview-card" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 animate-in">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="serif-display text-base font-medium text-[var(--foreground)]">Ready-to-Send Follow-Up (with Options)</h4>
+                  <p class="text-xs text-[var(--muted-foreground)]">Includes quick choices so clients can reply in seconds.</p>
+                </div>
+                <div class="inline-flex rounded-md border border-[var(--border)] overflow-hidden">
+                  <button type="button" data-channel="email" class="channel-btn px-3 py-1 text-xs font-semibold bg-[var(--foreground)] text-[var(--background)] cursor-pointer">Email</button>
+                  <button type="button" data-channel="whatsapp" class="channel-btn px-3 py-1 text-xs font-semibold bg-[var(--card)] text-[var(--muted-foreground)] cursor-pointer">WhatsApp</button>
+                </div>
+              </div>
+              <textarea id="message-textarea" rows="10" readonly class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 text-xs leading-relaxed text-[var(--foreground)]"></textarea>
+              <div class="flex justify-end gap-2">
+                <button id="btn-close-message" type="button" class="px-3 py-1 text-xs text-[var(--muted-foreground)] cursor-pointer">Close</button>
+                <button id="btn-copy-message" type="button" class="px-3 py-1.5 rounded-md bg-[#c95414] text-white text-xs font-semibold cursor-pointer">Copy Message</button>
+              </div>
+            </div>
+
+            <div id="questions-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Editable Brief Tab -->
+          <div id="panel-brief" class="tab-panel hidden space-y-3">
+            <div class="no-print flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-[var(--muted-foreground)]">Edits here update exports live.</span>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-copy-md" type="button" class="px-3 py-1.5 rounded-md bg-[#c95414] text-white text-xs font-semibold cursor-pointer">Copy Markdown</button>
+                <button id="btn-download-md" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer">Download .md</button>
+                <button id="btn-download-json" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-xs font-semibold cursor-pointer">Download .json</button>
+                <button id="btn-print-brief" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer">Print / PDF</button>
+              </div>
+            </div>
+
+            <article class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 sm:p-8 space-y-5">
+              <div class="pb-4 border-b-2 border-[var(--foreground)]">
+                <div class="font-mono text-xs tracking-widest text-[#c95414] mb-1">PROJECT BRIEF DRAFT · BRIEFREADY</div>
+                <input id="brief-title-input" type="text" class="serif-display w-full text-2xl sm:text-3xl font-medium bg-transparent border border-transparent hover:border-[var(--border)] focus:border-[#c95414] focus:outline-none rounded px-1 -mx-1 text-[var(--foreground)]" />
+                <p id="brief-doc-meta" class="text-xs text-[var(--muted-foreground)] mt-1"></p>
+              </div>
+
+              <div class="space-y-1.5">
+                <h4 class="serif-display text-lg font-medium border-b border-[var(--border)] pb-1">Summary</h4>
+                <textarea id="brief-summary-input" rows="3" class="w-full text-sm leading-relaxed bg-transparent border border-transparent hover:border-[var(--border)] focus:border-[#c95414] focus:outline-none rounded p-1.5 -mx-1.5 text-[var(--foreground)] resize-y"></textarea>
+              </div>
+
+              <div id="brief-dynamic-sections" class="space-y-5"></div>
+
+              <div class="space-y-1.5">
+                <h4 class="serif-display text-lg font-medium border-b border-[var(--border)] pb-1">Review Notes</h4>
+                <textarea id="brief-notes-input" rows="2" class="w-full text-sm leading-relaxed bg-transparent border border-transparent hover:border-[var(--border)] focus:border-[#c95414] focus:outline-none rounded p-1.5 -mx-1.5 text-[var(--foreground)] resize-y"></textarea>
+              </div>
+
+              <footer class="pt-4 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                The user remains responsible for reviewing this draft and confirming open decisions with the client.
+                Generated by BriefReady — Team The Debuggers (Khushi Kumari &amp; Priyal Vijayvergiya).
+              </footer>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 3: CLIENT GUIDE VIEW (Domino's Help-Desk Style Interactive Assistant) -->
+    <section id="client-stage" class="hidden max-w-2xl mx-auto space-y-5">
+      <!-- Friendly Client Header -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-[#c95414]/15 text-[#c95414]">Quick Project Assistant</span>
+              <span id="client-eta-pill" class="text-xs text-[var(--muted-foreground)]">~2 min</span>
+            </div>
+            <h2 id="client-brief-title" class="serif-display text-xl sm:text-2xl font-medium text-[var(--foreground)]">Project Brief</h2>
+          </div>
+
+          <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5 gap-0.5 shrink-0">
+            <button id="cmode-chat" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer bg-[var(--foreground)] text-[var(--background)]">Chat Guide</button>
+            <button id="cmode-cards" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer text-[var(--muted-foreground)]">Step Cards</button>
+          </div>
+        </div>
+
+        <p id="client-greeting-display" class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed"></p>
+
+        <!-- Progress -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span id="client-progress-label" class="font-semibold text-[var(--foreground)]">0 of 0 answered</span>
+            <span id="client-status-hint" class="text-[var(--muted-foreground)]">Tap any option — you can change it anytime</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+            <div id="client-progress-fill" class="h-full rounded-full bg-[#c95414] transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Step Quick Jump Pills -->
+        <div id="client-step-pills" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Mode A: Domino's Help-Desk Conversational Chat Guide -->
+      <div id="client-chat-view" class="space-y-4">
+        <div id="client-chat-stream" class="space-y-4"></div>
+      </div>
+
+      <!-- Mode B: Typeform-Style Step Cards -->
+      <div id="client-cards-view" class="hidden space-y-4">
+        <div id="client-card-container"></div>
+      </div>
+
+      <!-- Final Review & Return Agreement Panel -->
+      <div id="client-summary-panel" class="hidden bg-[var(--card)] border border-emerald-500/40 rounded-2xl p-5 sm:p-6 space-y-4 shadow-sm animate-in">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="space-y-1">
+            <span class="font-mono text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Ready to Confirm</span>
+            <h3 class="serif-display text-2xl font-medium text-[var(--foreground)]">Here’s what we’ve aligned on</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Review your answers below so there are zero surprises when work begins.</p>
+          </div>
+        </div>
+
+        <div id="client-summary-body" class="space-y-3"></div>
+        <div id="client-summary-risks" class="space-y-2"></div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-[var(--border)]">
+          <button id="btn-client-sync-team" type="button" class="flex-1 px-5 py-3 rounded-xl bg-[#1b6041] hover:bg-[#144a32] text-white text-sm font-semibold cursor-pointer transition whitespace-nowrap inline-flex items-center justify-center gap-1.5">
+            <span>Confirm &amp; Send to Team View</span><span aria-hidden="true">✓</span>
+          </button>
+          <button id="btn-client-copy-code" type="button" class="px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[#c95414] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+            Copy Reply Code
+          </button>
+          <button id="btn-client-copy-wa" type="button" class="px-4 py-3 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[#c95414] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+            Copy WhatsApp Text
+          </button>
+        </div>
+
+        <div id="client-reply-code-box" class="hidden rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2 animate-in">
+          <div class="text-xs font-semibold text-[var(--foreground)]">Share this reply code back with your team:</div>
+          <textarea id="client-reply-code-text" rows="3" readonly class="w-full rounded border border-[var(--border)] bg-[var(--card)] p-2 font-mono text-xs text-[var(--foreground)]"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-center">
+          <button id="btn-client-keep-editing" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline cursor-pointer">Need to change an answer? Go back</button>
+          <button id="btn-client-summary-chat" type="button" class="text-xs font-semibold text-[#c95414] hover:underline cursor-pointer">💬 Still unsure? Chat with the team</button>
+        </div>
+      </div>
+
+      <!-- External client link helper note -->
+      <div id="client-exit-bar" class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-2">
+        <button id="btn-back-to-team" type="button" class="hover:text-[var(--foreground)] cursor-pointer">← Back to Team View</button>
+        <span>Powered by BriefReady AI Connect</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Import Client Share / Reply Code -->
+  <div id="import-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="w-full max-w-lg rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-xl p-5 sm:p-6 space-y-4 animate-in">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="import-modal-title" class="serif-display text-xl font-medium text-[var(--foreground)]">Open Share Link or Reply Code</h3>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Paste a <code class="font-mono">BRQ-...</code> client guide code, a <code class="font-mono">BRA-...</code> client reply code, or the full URL.</p>
+        </div>
+        <button id="btn-close-import-modal" type="button" class="text-lg leading-none text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 cursor-pointer">×</button>
+      </div>
+      <textarea id="import-code-input" rows="4" placeholder="Paste BRQ-... or BRA-... code or link here..." class="w-full rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 font-mono text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[#c95414]/40 focus:border-[#c95414]"></textarea>
+      <p id="import-error" class="hidden text-xs text-rose-700 dark:text-rose-300"></p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-import" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-[var(--muted-foreground)] cursor-pointer">Cancel</button>
+        <button id="btn-submit-import" type="button" class="px-4 py-2 rounded-lg bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer">Load Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Onboarding Spotlight Tour Layer -->
+  <div id="tour-layer" class="hidden no-print" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div id="tour-backdrop-click" class="fixed inset-0 z-[68]"></div>
+    <div id="tour-ring" class="tour-spotlight-ring"></div>
+    <div id="tour-popover" class="tour-popover w-[calc(100vw-2rem)] sm:w-[340px] rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-2xl p-4 sm:p-5 space-y-3 animate-in">
+      <div class="flex items-center justify-between gap-2">
+        <span id="tour-step-badge" class="font-mono text-xs font-bold uppercase tracking-wider text-[#c95414]">Step 1 of 5</span>
+        <button id="btn-tour-skip" type="button" class="text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Skip tour</button>
+      </div>
+      <div class="space-y-1">
+        <h4 id="tour-title" class="serif-display text-lg font-medium text-[var(--foreground)] leading-snug">Welcome to BriefReady</h4>
+        <p id="tour-body" class="text-xs text-[var(--muted-foreground)] leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <div id="tour-dots" class="flex items-center gap-1.5"></div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-tour-prev" type="button" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold text-[var(--foreground)] cursor-pointer">Back</button>
+          <button id="btn-tour-next" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- First-Time Visitor Friendly Welcome Strip -->
+  <div id="welcome-tour-modal" class="hidden no-print fixed inset-0 z-[65] flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+    <div class="w-full max-w-md rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-2xl p-5 sm:p-6 space-y-4 animate-in">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <svg width="32" height="32" viewBox="0 0 28 28" fill="none" aria-hidden="true" class="shrink-0">
+            <rect x="2" y="2" width="24" height="24" rx="6" fill="#3D1C0E" />
+            <path d="M8 9.5H17.5M8 14H20M8 18.5H13.5" stroke="#FAF8F1" stroke-width="2" stroke-linecap="round" />
+            <circle cx="19" cy="18.5" r="2.2" fill="#E06B22" />
+          </svg>
+          <div>
+            <div class="font-mono text-xs font-bold uppercase tracking-wider text-[#c95414]">First Time Here?</div>
+            <h3 class="serif-display text-xl font-medium text-[var(--foreground)]">Take a 30-second guided tour</h3>
+          </div>
+        </div>
+        <button id="btn-welcome-close" type="button" class="text-lg leading-none text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 cursor-pointer">×</button>
+      </div>
+      <p class="text-xs sm:text-sm text-[var(--muted-foreground)] leading-relaxed">
+        We’ll highlight every key feature — how to analyze a client message, launch the tap-to-answer <strong>Client Guide</strong>, and escalate confusing questions straight into <strong>Direct Team Chat</strong>.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-2 pt-1">
+        <button id="btn-welcome-start-tour" type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-[#c95414] hover:bg-[#a8420c] text-white text-xs sm:text-sm font-semibold cursor-pointer transition">
+          Start Quick Tour →
+        </button>
+        <button id="btn-welcome-skip" type="button" class="px-4 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold text-[var(--foreground)] cursor-pointer transition">
+          Explore on my own
+        </button>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)] text-center">You can replay this tour anytime from the <strong>? Guide</strong> button above.</p>
+    </div>
+  </div>
+
+  <!-- Floating Help Chatbot & Direct Team-Client Chatbox -->
+  <button id="chat-fab" type="button" aria-label="Open Help & Team Chat" class="no-print fixed bottom-5 right-5 z-40 h-12 px-4 rounded-full bg-[#3D1C0E] hover:bg-[#2A130A] text-[#FAF8F1] shadow-xl inline-flex items-center gap-2 cursor-pointer transition">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+    <span id="chat-fab-label" class="text-xs font-semibold whitespace-nowrap">Help &amp; Chat</span>
+    <span id="chat-fab-badge" class="hidden font-mono text-xs font-bold px-1.5 py-0.5 rounded-full bg-[#c95414] text-white leading-none">0</span>
+  </button>
+
+  <section id="chat-drawer" aria-label="BriefReady Help & Direct Team Chat" class="hidden no-print fixed bottom-20 right-4 sm:right-5 z-50 w-[calc(100vw-2rem)] sm:w-[385px] max-h-[72vh] sm:max-h-[560px] flex flex-col rounded-2xl bg-[var(--card)] border border-[var(--border)] shadow-2xl overflow-hidden animate-in">
+    <!-- Chat Drawer Header -->
+    <div class="bg-[#3D1C0E] text-[#FAF8F1] px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          <h4 id="chat-drawer-title" class="serif-display text-base font-medium truncate">BriefReady Help Desk</h4>
+        </div>
+        <p id="chat-drawer-subtitle" class="text-xs opacity-80 truncate">AI helper first · connect to team anytime</p>
+      </div>
+      <button id="btn-chat-close" type="button" aria-label="Close chat" class="text-lg leading-none opacity-80 hover:opacity-100 px-1.5 cursor-pointer">×</button>
+    </div>
+
+    <!-- Mode Switcher: AI Helper vs Direct Team Chat -->
+    <div class="px-3 py-2 border-b border-[var(--border)] bg-[var(--background)] flex items-center gap-1 shrink-0">
+      <button id="chat-tab-ai" type="button" class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition bg-[#3D1C0E] text-[#FAF8F1]">
+        AI Helper
+      </button>
+      <button id="chat-tab-direct" type="button" class="flex-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition text-[var(--muted-foreground)] hover:text-[var(--foreground)] inline-flex items-center justify-center gap-1.5">
+        <span id="chat-direct-tab-label">Direct Team Chat</span>
+        <span id="chat-direct-badge" class="hidden font-mono text-xs px-1.5 py-0 rounded-full bg-[#c95414] text-white leading-5">0</span>
+      </button>
+    </div>
+
+    <!-- AI Helper Mode Body -->
+    <div id="chat-pane-ai" class="flex-1 flex flex-col min-h-0">
+      <div id="chat-ai-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
+      <div class="px-3 py-1.5 border-t border-[var(--border)] bg-amber-500/10 flex items-center justify-between gap-2 text-xs shrink-0">
+        <span id="chat-ai-handoff-hint" class="text-[var(--foreground)] truncate">Unclear with AI suggestions?</span>
+        <button id="btn-ai-escalate-now" type="button" class="shrink-0 font-semibold text-[#c95414] hover:underline cursor-pointer whitespace-nowrap">Connect to team →</button>
+      </div>
+      <div id="chat-ai-chips" class="px-3 py-2 border-t border-[var(--border)] bg-[var(--background)]/60 flex flex-wrap gap-1.5 shrink-0"></div>
+      <form id="chat-ai-form" class="p-2.5 border-t border-[var(--border)] bg-[var(--card)] flex gap-2 shrink-0">
+        <input id="chat-ai-input" type="text" placeholder="Ask how to use the app or why AI picked an option..." class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[#c95414]/35 focus:border-[#c95414]" />
+        <button type="submit" class="px-3 py-2 rounded-lg bg-[#c95414] hover:bg-[#a8420c] text-white text-xs font-semibold cursor-pointer shrink-0">Send</button>
+      </form>
+    </div>
+
+    <!-- Direct Team <-> Client Chatbox Body -->
+    <div id="chat-pane-direct" class="hidden flex-1 flex flex-col min-h-0">
+      <!-- Context Banner -->
+      <div id="chat-direct-context" class="px-3.5 py-2 border-b border-[var(--border)] bg-amber-500/10 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2 shrink-0">
+        <span id="chat-context-text" class="truncate">General project question</span>
+        <button id="btn-chat-clear-topic" type="button" class="hidden text-xs underline shrink-0 cursor-pointer">Clear</button>
+      </div>
+      <!-- Topic Selector (Client side) / Resolved Toggle (Team side) -->
+      <div id="chat-direct-toolbar" class="px-3 py-1.5 border-b border-[var(--border)] bg-[var(--background)] flex items-center justify-between gap-2 text-xs shrink-0">
+        <select id="chat-topic-select" class="rounded border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs text-[var(--foreground)] max-w-[185px]">
+          <option value="General">Topic: General / Idea</option>
+        </select>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-chat-copy-transcript" type="button" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[#c95414] text-xs font-semibold cursor-pointer">Copy</button>
+          <button id="btn-chat-resolve" type="button" class="hidden px-2 py-1 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 text-xs font-semibold cursor-pointer">Resolve</button>
+        </div>
+      </div>
+      <div id="chat-direct-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
+      <div id="chat-sync-note" class="px-3 py-1 border-t border-[var(--border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-2 shrink-0">
+        <span id="chat-sync-note-text" class="truncate">Messages sync live between Team &amp; Client views.</span>
+        <button id="btn-chat-switch-role" type="button" class="hidden shrink-0 font-semibold text-[#c95414] hover:underline cursor-pointer whitespace-nowrap">Switch view →</button>
+      </div>
+      <div id="chat-direct-quick" class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--background)]/60 flex flex-wrap gap-1.5 shrink-0"></div>
+      <form id="chat-direct-form" class="p-2.5 border-t border-[var(--border)] bg-[var(--card)] flex gap-2 shrink-0">
+        <input id="chat-direct-input" type="text" placeholder="Message the team directly..." class="flex-1 rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 text-xs text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[#c95414]/35 focus:border-[#c95414]" />
+        <button type="submit" class="px-3 py-2 rounded-lg bg-[#1b6041] hover:bg-[#144a32] text-white text-xs font-semibold cursor-pointer shrink-0">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="toast" class="hidden fixed bottom-20 left-5 sm:left-auto sm:right-auto sm:bottom-5 z-50 px-4 py-2.5 rounded-lg bg-[#3D1C0E] text-[#FAF8F1] text-xs font-semibold shadow-lg"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
