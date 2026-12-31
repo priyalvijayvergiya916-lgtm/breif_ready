@@ -126,3 +126,6 @@
       #workspace-stage { display: block !important; }
       #chat-fab, #chat-drawer, #tour-layer { display: none !important; }
     }
+
+/* Preview only: the host blocks downloads, printing and prompt dialogs. */
+#btn-download-md, #btn-download-json, #btn-print-brief, .btn-add-opt { display: none !important; }

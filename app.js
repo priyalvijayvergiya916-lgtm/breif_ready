@@ -1066,7 +1066,7 @@
 
       function makeShareUrl(prefixHash, code) {
         const base = window.location.href.split("#")[0];
-        if (/^https?:/i.test(base)) {
+        if (false) { // preview host cannot pass #client-q= links, so share codes only
           return `${base}#${prefixHash}=${code}`;
         }
         return code;
